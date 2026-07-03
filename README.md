@@ -1,5 +1,17 @@
 ﻿# Chat Distribuído
 
+# Executar o Projeto
+
+Crie o arquivo de ambiente e altere os segredos:
+
+```bash
+cp .env.example .env
+docker compose up --build
+```
+
+Aplicação: `http://localhost:8080`
+
+
 Projeto desenvolvido para a disciplina de Sistemas Distribuídos.
 
 ## Objetivo
@@ -505,16 +517,6 @@ docker compose logs -f api-gateway auth-service chat-service websocket-service r
 
 ---
 
-# Executar o Projeto
-
-Crie o arquivo de ambiente e altere os segredos:
-
-```bash
-cp .env.example .env
-docker compose up --build
-```
-
-Aplicação: `http://localhost:8080`
 
 RabbitMQ Management: `http://localhost:15672`
 
