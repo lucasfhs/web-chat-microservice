@@ -5,7 +5,7 @@
 <p align="center">
   <img src="./preview/bytetalk-demo.gif" alt="Tour animado do ByteTalk: cadastro, criação de conversa privada, mensagens entregues em tempo real entre duas sessões, confirmação de leitura, criação de grupo, administração de membros, mensagens no grupo e tema escuro" width="960">
   <br>
-  <sub>Visão geral · 41 segundos · Reprodução em loop</sub>
+  <sub>Visão geral · 51 segundos · 25 fps · Reprodução em loop</sub>
 </p>
 
 [![CI](https://github.com/lucasfhs/web-chat-microservice/actions/workflows/ci.yml/badge.svg)](https://github.com/lucasfhs/web-chat-microservice/actions/workflows/ci.yml)

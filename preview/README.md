@@ -10,11 +10,13 @@ cursor destacado e transições são elementos editoriais.
 
 | Arquivo | Conteúdo | Duração aproximada | Tamanho |
 | --- | --- | --- | --- |
-| [bytetalk-demo.gif](./bytetalk-demo.gif) | Visão geral das oito etapas | 41 s | 1,8 MiB |
-| [bytetalk-tempo-real.gif](./bytetalk-tempo-real.gif) | Conversa privada, entrega em tempo real e confirmação de leitura | 18 s | 0,3 MiB |
-| [bytetalk-grupos.gif](./bytetalk-grupos.gif) | Criação de grupo, administração de membros e mensagens do grupo | 22 s | 0,7 MiB |
+| [bytetalk-demo.gif](./bytetalk-demo.gif) | Visão geral das oito etapas | 51 s | 4,1 MiB |
+| [bytetalk-tempo-real.gif](./bytetalk-tempo-real.gif) | Conversa privada, entrega em tempo real e confirmação de leitura | 21 s | 0,6 MiB |
+| [bytetalk-grupos.gif](./bytetalk-grupos.gif) | Criação de grupo, administração de membros e mensagens do grupo | 27 s | 1,4 MiB |
 
-Todos têm resolução de **1280 × 1000**, legendas em português e reprodução em loop.
+Todos têm resolução de **1280 × 1000**, **25 fps**, legendas em português e reprodução
+em loop. Cada quadro de movimento dura exatamente 40 ms; telas paradas viram um único
+quadro com a duração da pausa (sempre múltipla de 40 ms).
 Nas cenas divididas, a metade esquerda é a sessão da Ana e a direita, a do Bruno:
 são dois navegadores independentes conectados ao mesmo stack.
 
@@ -117,9 +119,18 @@ Na raiz do repositório:
 python3 preview/tools/render.py
 ```
 
-O renderizador recria os GIFs desta pasta com uma paleta compartilhada,
-transições entre seções e movimentos de cursor. O FFmpeg otimiza os retângulos
-alterados sem acrescentar telas fictícias.
+O renderizador recria os GIFs desta pasta em uma grade fixa de 40 ms (25 fps):
+
+- a digitação é filmada tecla a tecla, um quadro por caractere;
+- a animação Lottie da tela de login é filmada com o relógio da página pausado e
+  avançado 40 ms por quadro, então cada quadro é um passo real da animação;
+- os toasts são filmados com as animações CSS a 1/4 da velocidade, para que as
+  capturas acompanhem a entrada deles;
+- movimentos do cursor, cliques e transições entre seções são interpolados em
+  quadros de 40 ms.
+
+Os quadros são gravados em disco e o FFmpeg monta o GIF com uma paleta
+compartilhada, sem dithering, guardando só os retângulos alterados.
 
 ### 4. Revisar
 
@@ -132,5 +143,6 @@ Os intermediários ficam em `preview/tools/.capture/`, ignorado pelo Git:
 - `compose-up.log` e `compose-down.log`: saída do Docker Compose.
 
 O renderizador verifica que os GIFs têm mais de um quadro, loop infinito,
-resolução esperada e tamanho inferior a 10 MiB por arquivo. Confira também
+resolução esperada, todas as durações múltiplas de 40 ms e tamanho inferior a
+10 MiB por arquivo. Confira também
 a reprodução dos GIFs e sua legibilidade no README.

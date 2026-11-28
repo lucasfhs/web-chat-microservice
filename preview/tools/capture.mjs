@@ -161,6 +161,7 @@ try {
 
   // Bruno and Carla are already connected, so presence is real when Ana looks for contacts.
   const ana = await open(WIDE);
+  await ana.clock.install();
   const bruno = await open(HALF);
   const carla = await open(HALF);
   await signIn(bruno, people.bruno);
@@ -187,7 +188,7 @@ try {
     return box ? { x: box.x + offset + box.width / 2, y: box.y + box.height / 2 } : null;
   }
   async function shot(section, seconds, target = null, clicked = false) {
-    const name = `${String(scenes.length).padStart(3, "0")}-${section}.png`;
+    const name = `${String(scenes.length).padStart(4, "0")}-${section}.png`;
     await ana.screenshot({ path: path.join(output, name) });
     const point = await measure(target);
     scenes.push({
@@ -202,7 +203,7 @@ try {
   }
   // Split scenes put Ana (left) and Bruno (right) side by side, each in a 600 px window.
   async function split(section, seconds, target = null, pane = "left", clicked = false) {
-    const index = String(scenes.length).padStart(3, "0");
+    const index = String(scenes.length).padStart(4, "0");
     const left = `${index}-${section}-ana.png`;
     const right = `${index}-${section}-bruno.png`;
     await Promise.all([ana.screenshot({ path: path.join(output, left) }), bruno.screenshot({ path: path.join(output, right) })]);
@@ -218,12 +219,50 @@ try {
     });
   }
 
+  // The GIFs play at 25 fps: every moving part is filmed as 40 ms frames.
+  const FRAME = 0.04;
+  const film = (mode, section, target, pane, clicked = false) =>
+    mode === "split" ? split(section, FRAME, target, pane, clicked) : shot(section, FRAME, target, clicked);
+  // Typing is filmed one keystroke per frame.
+  async function type(locator, text, section, mode = "single", pane = "left") {
+    for (const character of text) {
+      await locator.pressSequentially(character);
+      await film(mode, section, locator, pane);
+    }
+  }
+  // The login illustration is a Lottie animation driven by requestAnimationFrame: with the
+  // page clock paused, each 40 ms step renders exactly one animation frame.
+  async function animate(section, frames) {
+    await ana.clock.pauseAt((await ana.evaluate(() => Date.now())) + 100);
+    for (let i = 0; i < frames; i++) {
+      await ana.clock.runFor(40);
+      await ana.waitForTimeout(25);
+      await shot(section, FRAME);
+    }
+    await ana.clock.resume();
+  }
+  // Toasts slide in with CSS transitions. They run at a quarter of their speed while filmed,
+  // so screenshots keep up with them; each screenshot becomes one 40 ms frame.
+  const sessions = new Map();
+  async function playbackRate(page, rate) {
+    if (!sessions.has(page)) {
+      const session = await page.context().newCDPSession(page);
+      await session.send("Animation.enable");
+      sessions.set(page, session);
+    }
+    await sessions.get(page).send("Animation.setPlaybackRate", { playbackRate: rate });
+  }
+  async function burst(mode, section, frames, target = null, pane = "left", clicked = false) {
+    const pages = mode === "split" ? [ana, bruno] : [ana];
+    for (const page of pages) await playbackRate(page, 0.25);
+    for (let i = 0; i < frames; i++) await film(mode, section, target, pane, clicked);
+    for (const page of pages) await playbackRate(page, 1);
+  }
+
   // 01 Sign-up
   await goto(ana, "/login");
-  for (let i = 0; i < 8; i++) {
-    await ana.waitForTimeout(130);
-    await shot("acesso", 0.25);
-  }
+  await ana.waitForTimeout(800);
+  await animate("acesso", 40);
   const createAccount = ana.getByRole("link", { name: "Crie uma" });
   await createAccount.hover();
   await shot("acesso", 0.7, createAccount);
@@ -233,11 +272,12 @@ try {
   await settle(ana);
   await shot("acesso", 0.6, createAccountBox, true);
   const nameField = ana.getByLabel("Nome");
-  await nameField.pressSequentially(people.ana.name, { delay: 35 });
-  await shot("acesso", 0.5, nameField);
+  await type(nameField, people.ana.name, "acesso");
+  await shot("acesso", 0.3, nameField);
   const emailField = ana.getByLabel("Email");
-  await emailField.fill(people.ana.email);
-  await shot("acesso", 0.5, emailField);
+  await emailField.click();
+  await type(emailField, people.ana.email, "acesso");
+  await shot("acesso", 0.3, emailField);
   await ana.getByLabel("Senha", { exact: true }).fill(secret);
   const confirmField = ana.getByLabel("Confirmar Senha");
   await confirmField.fill(secret);
@@ -251,11 +291,11 @@ try {
   await ana.waitForURL("**/chat");
   await online(ana);
   await toast(ana, "Cadastro realizado").waitFor();
-  await settle(ana);
   check("Ana connected to the WebSocket Service after sign-up");
 
   // 02 Private conversation
-  await shot("conversas", 1.6, ana.getByText("Nenhuma conversa"));
+  await burst("single", "conversas", 12, ana.getByText("Nenhuma conversa"));
+  await shot("conversas", 1.2, ana.getByText("Nenhuma conversa"));
   await clearToasts(ana);
   const newChat = ana.locator("aside header").getByRole("button").filter({ has: ana.locator("svg.lucide-plus") });
   await newChat.hover();
@@ -293,10 +333,8 @@ try {
   const anaInput = ana.getByPlaceholder("Digite uma mensagem");
   const firstMessage = "Oi, Bruno! Já viu a entrega de Sistemas Distribuídos?";
   await anaInput.click();
-  await anaInput.pressSequentially(firstMessage.slice(0, 24), { delay: 30 });
-  await split("tempo-real", 0.6, anaInput);
-  await anaInput.pressSequentially(firstMessage.slice(24), { delay: 30 });
-  await split("tempo-real", 0.6, anaInput);
+  await type(anaInput, firstMessage, "tempo-real", "split");
+  await split("tempo-real", 0.4, anaInput);
   const sendButton = ana.locator("main main footer").getByRole("button");
   await anaInput.press("Enter");
   await brunoChat.getByText(firstMessage).waitFor();
@@ -318,8 +356,8 @@ try {
   const brunoInput = bruno.getByPlaceholder("Digite uma mensagem");
   const reply = "Vi sim! O RabbitMQ já está entregando os eventos.";
   await brunoInput.click();
-  await brunoInput.pressSequentially(reply, { delay: 25 });
-  await split("leitura", 0.7, brunoInput, "right");
+  await type(brunoInput, reply, "leitura", "split", "right");
+  await split("leitura", 0.4, brunoInput, "right");
   await brunoInput.press("Enter");
   await ana.locator("main main").getByText(reply).waitFor();
   await bruno.locator('main main [aria-label="Lida"]').last().waitFor();
@@ -340,8 +378,9 @@ try {
   await shot("grupos", 0.6, groupToggle, true);
   const groupName = "Projeto Sistemas Distribuídos";
   const groupField = ana.getByPlaceholder("Nome do grupo");
-  await groupField.pressSequentially(groupName, { delay: 25 });
-  await shot("grupos", 0.6, groupField);
+  await groupField.click();
+  await type(groupField, groupName, "grupos");
+  await shot("grupos", 0.4, groupField);
   await modal.getByRole("button", { name: /Bruno Costa/ }).click();
   const carlaRow = modal.getByRole("button", { name: /Carla Mendes/ });
   await carlaRow.click();
@@ -353,8 +392,8 @@ try {
   await ana.locator("main main header").getByText("3 participantes").waitFor();
   await ana.setViewportSize(HALF);
   await toast(bruno, groupName).waitFor();
-  await settle(bruno);
-  await split("grupos", 2, toast(bruno, groupName), "right");
+  await burst("split", "grupos", 10, toast(bruno, groupName), "right");
+  await split("grupos", 1.6, toast(bruno, groupName), "right");
   check("Group created and Bruno notified through chat.created");
 
   // 06 Member management
@@ -376,8 +415,8 @@ try {
   await diegoRow.click();
   await toast(ana, "Participante adicionado").waitFor();
   await ana.locator("main main header").getByText("4 participantes").waitFor();
-  await settle(ana);
-  await shot("membros", 1.4, diegoBox, true);
+  await burst("single", "membros", 12, diegoBox, "left", true);
+  await shot("membros", 1, diegoBox, true);
   check("Diego added by the administrator (participant.added)");
   await clearToasts(ana);
   const removeCarla = members.locator("div.rounded-lg.border").filter({ hasText: "Carla Mendes" }).getByRole("button", { name: "Remover" });
@@ -388,8 +427,8 @@ try {
   await toast(ana, "Participante removido").waitFor();
   await ana.locator("main main header").getByText("3 participantes").waitFor();
   await toast(carla, "removido de um grupo").waitFor();
-  await settle(ana);
-  await shot("membros", 1.6, removeBox, true);
+  await burst("single", "membros", 12, removeBox, "left", true);
+  await shot("membros", 1.2, removeBox, true);
   check("Carla removed by the administrator and notified in real time (participant.removed)");
   await members.getByRole("button").first().click();
   await clearToasts(ana);
@@ -404,15 +443,15 @@ try {
   await split("grupo-ao-vivo", 1.2, brunoGroupBox, "right", true);
   const groupMessage = "Bora dividir as tarefas: eu fico com o WebSocket Service.";
   await brunoInput.click();
-  await brunoInput.pressSequentially(groupMessage, { delay: 20 });
-  await split("grupo-ao-vivo", 0.7, brunoInput, "right");
+  await type(brunoInput, groupMessage, "grupo-ao-vivo", "split", "right");
+  await split("grupo-ao-vivo", 0.4, brunoInput, "right");
   await brunoInput.press("Enter");
   await ana.locator("main main").getByText(groupMessage).waitFor();
   await settle(ana);
   await split("grupo-ao-vivo", 1.6, ana.locator("main main").getByText(groupMessage));
   const answer = "Fechado! Eu cuido do Chat Service e dos testes.";
   await anaInput.click();
-  await anaInput.pressSequentially(answer, { delay: 20 });
+  await type(anaInput, answer, "grupo-ao-vivo", "split");
   await split("grupo-ao-vivo", 0.6, sendButton);
   await sendButton.click();
   await bruno.locator("main main").getByText(answer).waitFor();
@@ -440,10 +479,8 @@ try {
 
   await ana.evaluate(() => localStorage.clear());
   await goto(ana, "/login");
-  for (let i = 0; i < 8; i++) {
-    await ana.waitForTimeout(130);
-    await shot("closing", 0.25);
-  }
+  await ana.waitForTimeout(800);
+  await animate("closing", 40);
 
   await writeFile(path.join(output, "scenes.json"), JSON.stringify(scenes, null, 2));
   const validation = { checks, browserErrors: errors, viewport: WIDE };
