@@ -1,5 +1,19 @@
 ﻿# Chat Distribuído
 
+### Demonstração visual
+
+<p align="center">
+  <img src="./preview/bytetalk-demo.gif" alt="Tour animado do ByteTalk: cadastro, criação de conversa privada, mensagens entregues em tempo real entre duas sessões, confirmação de leitura, criação de grupo, administração de membros, mensagens no grupo e tema escuro" width="960">
+  <br>
+  <sub>Visão geral · 41 segundos · Reprodução em loop</sub>
+</p>
+
+**ByteTalk · Chat em tempo real com microsserviços · React + NestJS + PostgreSQL + Redis + RabbitMQ**
+
+[![CI](https://github.com/lucasfhs/web-chat-microservice/actions/workflows/ci.yml/badge.svg)](https://github.com/lucasfhs/web-chat-microservice/actions/workflows/ci.yml)
+
+---
+
 # Executar o Projeto
 
 Crie o arquivo de ambiente e altere os segredos:
@@ -25,6 +39,36 @@ Desenvolver uma plataforma de comunicação em tempo real baseada em microsservi
 * Persistência de mensagens
 * Escalabilidade horizontal
 * Arquitetura distribuída baseada em eventos
+
+---
+
+# Funcionalidades
+
+## Conversas em tempo real
+
+Conversa privada, entrega instantânea entre duas sessões e confirmação de leitura,
+com cada mensagem persistida pelo Chat Service e distribuída pelo RabbitMQ.
+
+<p align="center">
+  <img src="./preview/bytetalk-tempo-real.gif" alt="Demonstração animada: Ana cria uma conversa com Bruno, envia uma mensagem que aparece na hora na sessão dele, vê o duplo check ficar azul quando ele lê e recebe a resposta" width="960" loading="lazy">
+  <br>
+  <sub>Conversas · Presença, entrega em tempo real e leitura</sub>
+</p>
+
+## Grupos e administração
+
+Criação de grupo com aviso instantâneo aos membros, inclusão e remoção de
+participantes pelo administrador e mensagens do grupo chegando a todos.
+
+<p align="center">
+  <img src="./preview/bytetalk-grupos.gif" alt="Demonstração animada: Ana cria o grupo Projeto Sistemas Distribuídos, Bruno é avisado na hora, Ana adiciona Diego e remove Carla, e Bruno e Ana trocam mensagens no grupo" width="960" loading="lazy">
+  <br>
+  <sub>Grupos · Criação, membros e mensagens</sub>
+</p>
+
+O processo de gravação e as instruções para recriar os GIFs estão em
+[`preview/README.md`](./preview/README.md). Todas as telas são capturas reais da
+stack do Docker Compose em execução local.
 
 ---
 
@@ -89,34 +133,15 @@ flowchart LR
 
 # Tecnologias
 
-## Frontend
-
-* React
-* TypeScript
-* Socket.IO Client
-* Axios
-
-## Backend
-
-* NestJS
-* TypeScript
-
-## Banco de Dados
-
-* PostgreSQL
-
-## Cache
-
-* Redis
-
-## Mensageria
-
-* RabbitMQ
-
-## Containers
-
-* Docker
-* Docker Compose
+| Camada | Tecnologias |
+| --- | --- |
+| Frontend | React 19, TypeScript 6, Vite 8, Tailwind CSS 4, shadcn/ui (Radix UI), React Hook Form + Zod 4, Socket.IO Client 4, Axios, Sonner |
+| Backend | Node.js 24, NestJS 12, TypeScript 6, Sequelize 6, Socket.IO 4, amqplib 2, ioredis 6, JWT, bcrypt |
+| Banco de dados | PostgreSQL 17 |
+| Cache | Redis 7 |
+| Mensageria | RabbitMQ 4 |
+| Infraestrutura | Docker, Docker Compose, Nginx e Kubernetes |
+| Qualidade | Jest 30, ESLint 10, testes E2E e de carga, GitHub Actions |
 
 ---
 
@@ -344,6 +369,9 @@ O projeto tem três níveis principais de teste:
 
 ## Pré-requisitos
 
+Os serviços usam Node.js 24.9 ou superior. O Jest 30 carrega os pacotes ESM do
+NestJS 12 por `require(esm)`, recurso que exige essa versão do Node.js.
+
 Instale as dependências dos serviços que possuem testes e scripts:
 
 ```bash
@@ -502,6 +530,21 @@ O teste passa quando o terminal mostra:
 ```text
 RESULT: PASS
 ```
+
+## Integração contínua
+
+O workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) roda em todo
+push e pull request:
+
+* **Serviços**: para cada serviço e para o frontend, `npm ci` e build com
+  Node.js 24; lint no Auth Service e no frontend; testes unitários com cobertura
+  no Auth Service e no Chat Service.
+* **Integração**: valida o `docker-compose.yml`, sobe a stack completa e executa
+  o teste E2E de grupos em tempo real e o teste de carga.
+
+Se um passo falhar, os logs dos serviços são exibidos no próprio job.
+
+## Solução de problemas
 
 Se o teste falhar por timeout, confirme se todos os containers estão saudáveis:
 
